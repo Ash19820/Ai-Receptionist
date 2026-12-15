@@ -1001,6 +1001,9 @@ async def unknown_page(path: str) -> RedirectResponse:
 
 
 def run() -> None:
+    load_dotenv()
     host = os.getenv("RECEPTIONIST_WEB_HOST", "127.0.0.1")
     port = int(os.getenv("RECEPTIONIST_WEB_PORT", "8765"))
+    if not 1 <= port <= 65_535:
+        raise ValueError("RECEPTIONIST_WEB_PORT must be between 1 and 65535")
     uvicorn.run(app, host=host, port=port, log_level="info")

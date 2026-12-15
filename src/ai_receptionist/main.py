@@ -3,12 +3,15 @@ import math
 import resource
 import time
 
+from dotenv import load_dotenv
+
 from ai_receptionist.audio import EnergyTurnDetector, play_audio
 from ai_receptionist.config import Settings
 from ai_receptionist.providers import LocalKokoro, LocalLlamaResponder, LocalWhisper
 
 
 def main() -> None:
+    load_dotenv()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = Settings.from_environment()
 

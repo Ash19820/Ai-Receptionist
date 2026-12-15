@@ -1,4 +1,5 @@
 import asyncio
+import os
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +34,45 @@ class ProviderLifecycleTests(unittest.IsolatedAsyncioTestCase):
             factory.assert_called_once()
         finally:
             app.state.pipeline = None
+
+
+class EnvironmentStartupTests(unittest.TestCase):
+    def test_web_runner_loads_env_before_reading_port(self):
+        from ai_receptionist import web
+
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(
+                web,
+                "load_dotenv",
+                side_effect=lambda: os.environ.__setitem__("RECEPTIONIST_WEB_PORT", "8766"),
+            ),
+            patch.object(web.uvicorn, "run") as run_server,
+        ):
+            web.run()
+        run_server.assert_called_once_with(web.app, host="127.0.0.1", port=8766, log_level="info")
+
+    def test_terminal_entrypoint_loads_env_before_settings(self):
+        from ai_receptionist import main
+
+        events = []
+        with (
+            patch.object(main, "load_dotenv", side_effect=lambda: events.append("dotenv")),
+            patch.object(
+                main.Settings,
+                "from_environment",
+                side_effect=lambda: events.append("settings") or main.Settings(),
+            ),
+            patch.object(main, "LocalWhisper"),
+            patch.object(main, "LocalLlamaResponder"),
+            patch.object(main, "LocalKokoro") as kokoro,
+            patch.object(main, "EnergyTurnDetector") as detector,
+        ):
+            detector.return_value.utterances.return_value = ()
+            main.main()
+
+        self.assertEqual(events, ["dotenv", "settings"])
+        kokoro.return_value.close.assert_called_once()
 
 
 if __name__ == "__main__":

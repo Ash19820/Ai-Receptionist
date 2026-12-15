@@ -3,9 +3,16 @@
 .env.*
 !.env.example
 business_profile.json
+business_faq.json
 data/
+gateway.env*
 __pycache__/
 *.py[cod]
+*.db
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
 .pytest_cache/
 models/
 *.wav

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import math
 import os
 from pathlib import Path
 
@@ -26,6 +27,32 @@ class Settings:
     kokoro_voice: str = "af_heart"
     max_answer_tokens: int = 48
     llm_timeout_seconds: float = 20.0
+
+    def __post_init__(self) -> None:
+        finite_ranges = {
+            "speech_threshold": (0.0, 1.0),
+            "end_silence_seconds": (0.0, 10.0),
+            "max_utterance_seconds": (0.0, 120.0),
+            "partial_transcription_interval": (0.0, 30.0),
+            "partial_transcription_min_seconds": (0.0, 120.0),
+            "llm_timeout_seconds": (0.0, 300.0),
+        }
+        for name, (minimum, maximum) in finite_ranges.items():
+            value = getattr(self, name)
+            if not math.isfinite(value) or not minimum < value <= maximum:
+                raise ValueError(
+                    f"{name} must be finite, greater than {minimum}, and at most {maximum}"
+                )
+        if self.partial_transcription_min_seconds > self.max_utterance_seconds:
+            raise ValueError("partial_transcription_min_seconds cannot exceed max_utterance_seconds")
+        if self.callback_message_retention_days < 1 or self.callback_message_retention_days > 90:
+            raise ValueError("callback_message_retention_days must be between 1 and 90")
+        if self.whisper_cpu_threads < 1:
+            raise ValueError("whisper_cpu_threads must be at least 1")
+        if self.max_answer_tokens < 1 or self.max_answer_tokens > 512:
+            raise ValueError("max_answer_tokens must be between 1 and 512")
+        if self.sample_rate < 8_000 or self.frame_ms < 1:
+            raise ValueError("sample_rate must be at least 8000 and frame_ms must be positive")
 
     @classmethod
     def from_environment(cls) -> "Settings":
