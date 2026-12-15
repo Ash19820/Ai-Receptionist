@@ -1,5 +1,7 @@
 import asyncio
 import os
+import sys
+from types import ModuleType
 import unittest
 from unittest.mock import patch
 
@@ -53,23 +55,24 @@ class EnvironmentStartupTests(unittest.TestCase):
         run_server.assert_called_once_with(web.app, host="127.0.0.1", port=8766, log_level="info")
 
     def test_terminal_entrypoint_loads_env_before_settings(self):
-        from ai_receptionist import main
-
         events = []
-        with (
-            patch.object(main, "load_dotenv", side_effect=lambda: events.append("dotenv")),
-            patch.object(
-                main.Settings,
-                "from_environment",
-                side_effect=lambda: events.append("settings") or main.Settings(),
-            ),
-            patch.object(main, "LocalWhisper"),
-            patch.object(main, "LocalLlamaResponder"),
-            patch.object(main, "LocalKokoro") as kokoro,
-            patch.object(main, "EnergyTurnDetector") as detector,
-        ):
-            detector.return_value.utterances.return_value = ()
-            main.main()
+        with patch.dict(sys.modules, {"sounddevice": ModuleType("sounddevice")}):
+            from ai_receptionist import main
+
+            with (
+                patch.object(main, "load_dotenv", side_effect=lambda: events.append("dotenv")),
+                patch.object(
+                    main.Settings,
+                    "from_environment",
+                    side_effect=lambda: events.append("settings") or main.Settings(),
+                ),
+                patch.object(main, "LocalWhisper"),
+                patch.object(main, "LocalLlamaResponder"),
+                patch.object(main, "LocalKokoro") as kokoro,
+                patch.object(main, "EnergyTurnDetector") as detector,
+            ):
+                detector.return_value.utterances.return_value = ()
+                main.main()
 
         self.assertEqual(events, ["dotenv", "settings"])
         kokoro.return_value.close.assert_called_once()
